@@ -1,0 +1,189 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model - Docinho da Amparo
+// ===============================================================
+//
+// Collection: products
+// Document ID: auto-generated or custom productId
+// Access: Public read (catalog); Authenticated write (admin panel)
+// Fields:
+//   - name: string (required, 1..120 chars) - Nome do doce
+//   - price: number (required, 0..10000) - Preço unitário em BRL
+//   - description: string (optional, 0..500 chars) - Descrição do produto
+//   - category: string (optional, 0..60 chars) - Categoria do produto
+//   - imageUrl: string (optional, 0..500000 chars, empty / http(s) URL / base64 image data URI)
+//   - hasFlavor: bool (required) - Indica se o produto possui seleção de sabores
+//   - flavors: list (required, max 25 items) - Lista de sabores disponíveis
+//   - fixedFlavor: string | null (optional, max 80 chars if string) - Sabor fixo único
+//   - available: bool (optional) - Disponibilidade do produto no catálogo
+//   - badge: string | null (optional, max 40 chars if string) - Selo promocional/destaque
+//   - order: number (optional, 0..100000) - Ordem de exibição no catálogo
+//   - updatedAt: number | timestamp (optional) - Timestamp da última atualização
+//
+// Collection: settings
+// Document ID: store (único documento gravável)
+// Access: Public read (store status & contact); Authenticated write (admin panel)
+// Fields:
+//   - isOpen: bool (optional) - Indica se a loja está aberta para pedidos
+//   - closedMessage: string (optional, 0..200 chars) - Aviso quando a loja estiver fechada
+//   - minDeliveryValue: number (optional, 0..10000) - Valor mínimo para entrega
+//   - whatsappNumber: string (optional, 0..25 chars) - Número do WhatsApp para pedidos
+//   - pixKey: string (optional, 0..150 chars) - Chave Pix da loja
+//   - storeSubtitle: string (optional, 0..120 chars) - Subtítulo exibido na loja
+//   - updatedAt: number | timestamp (optional) - Timestamp da última atualização
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Verifica se o usuário está autenticado via Firebase Auth
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Verifica se o usuário é dono de um documento por ID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verifica que o campo uid não foi adulterado na criação
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Verifica que o campo uid não foi alterado na atualização
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Verifica presença de todos os campos obrigatórios
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Restringe o documento apenas aos campos permitidos
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Valida string opcional com tamanho mínimo e máximo
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Valida lista com limite máximo de itens
+    function isValidList(listVal, maxSize) {
+      return listVal is list && listVal.size() <= maxSize;
+    }
+
+    // Valida URL HTTP(S)
+    function isValidUrl(url) {
+      return url is string &&
+        (url.matches('^https://.*') || url.matches('^http://.*'));
+    }
+
+    // Valida data URI base64 de imagem segura (sem SVG/HTML)
+    function isValidDataImageUri(uri) {
+      return uri is string &&
+        uri.matches('^data:image/(png|jpeg|jpg|webp|gif|avif);base64,.*');
+    }
+
+    // Valida imagem do produto (vazia, URL http(s) ou data URI base64 até 500000 chars)
+    function isValidProductImage(img) {
+      return img is string &&
+        img.size() <= 500000 &&
+        (img == '' || isValidUrl(img) || isValidDataImageUri(img));
+    }
+
+    // ===============================================================
+    // Domain Validators (utilizados em create e update)
+    // ===============================================================
+
+    function isValidProduct(data) {
+      return hasOnlyAllowedFields([
+          'name',
+          'price',
+          'description',
+          'category',
+          'imageUrl',
+          'hasFlavor',
+          'flavors',
+          'fixedFlavor',
+          'available',
+          'badge',
+          'order',
+          'updatedAt'
+        ]) &&
+        hasRequiredFields(['name', 'price', 'hasFlavor', 'flavors']) &&
+        data.name is string && data.name.size() > 0 && data.name.size() <= 120 &&
+        data.price is number && data.price >= 0 && data.price <= 10000 &&
+        isValidOptionalString('description', 0, 500) &&
+        isValidOptionalString('category', 0, 60) &&
+        (!('imageUrl' in data) || isValidProductImage(data.imageUrl)) &&
+        data.hasFlavor is bool &&
+        isValidList(data.flavors, 25) &&
+        (data.flavors.size() == 0 || (data.flavors[0] is string && data.flavors[0].size() <= 80)) &&
+        (!('fixedFlavor' in data) || data.fixedFlavor == null || (data.fixedFlavor is string && data.fixedFlavor.size() <= 80)) &&
+        (!('available' in data) || data.available is bool) &&
+        (!('badge' in data) || data.badge == null || (data.badge is string && data.badge.size() <= 40)) &&
+        (!('order' in data) || (data.order is number && data.order >= 0 && data.order <= 100000)) &&
+        (!('updatedAt' in data) || data.updatedAt is number || data.updatedAt is timestamp);
+    }
+
+    function isValidStoreSettings(data) {
+      return hasOnlyAllowedFields([
+          'isOpen',
+          'closedMessage',
+          'minDeliveryValue',
+          'whatsappNumber',
+          'pixKey',
+          'storeSubtitle',
+          'updatedAt'
+        ]) &&
+        data.keys().size() > 0 &&
+        (!('isOpen' in data) || data.isOpen is bool) &&
+        (!('closedMessage' in data) || (data.closedMessage is string && data.closedMessage.size() <= 200)) &&
+        (!('minDeliveryValue' in data) || (data.minDeliveryValue is number && data.minDeliveryValue >= 0 && data.minDeliveryValue <= 10000)) &&
+        (!('whatsappNumber' in data) || (data.whatsappNumber is string && data.whatsappNumber.size() <= 25)) &&
+        (!('pixKey' in data) || (data.pixKey is string && data.pixKey.size() <= 150)) &&
+        (!('storeSubtitle' in data) || (data.storeSubtitle is string && data.storeSubtitle.size() <= 120)) &&
+        (!('updatedAt' in data) || data.updatedAt is number || data.updatedAt is timestamp);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Catálogo público de doces; gerenciamento apenas por usuário autenticado
+    match /products/{productId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidProduct(request.resource.data);
+      allow update: if isAuthenticated() && isValidProduct(request.resource.data);
+      allow delete: if isAuthenticated();
+    }
+
+    // Configurações públicas da loja (documento 'store'); edição apenas por usuário autenticado
+    match /settings/{docId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && docId == 'store' && isValidStoreSettings(request.resource.data);
+      allow update: if isAuthenticated() && docId == 'store' && isValidStoreSettings(request.resource.data);
+      allow delete: if isAuthenticated() && docId == 'store';
+    }
+
+    // Negação explícita padrão para qualquer outra coleção ou documento
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

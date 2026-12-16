@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#F472B6"/>
+      <stop offset="100%" stop-color="#BE185D"/>
+    </linearGradient>
+    <linearGradient id="choco" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#5C260B"/>
+      <stop offset="100%" stop-color="#3B1806"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="120" fill="url(#bg)"/>
+  <circle cx="256" cy="264" r="154" fill="#FFFBF5" opacity="0.16"/>
+  <!-- Trufa / Brigadeiro estilizado -->
+  <circle cx="256" cy="272" r="126" fill="url(#choco)"/>
+  <!-- Brilho e granulado -->
+  <ellipse cx="212" cy="215" rx="34" ry="18" transform="rotate(-25 212 215)" fill="#8B4513" opacity="0.45"/>
+  <rect x="200" y="210" width="22" height="8" rx="4" transform="rotate(28 200 210)" fill="#F9A8D4"/>
+  <rect x="275" y="198" width="24" height="8" rx="4" transform="rotate(-22 275 198)" fill="#FDE68A"/>
+  <rect x="310" y="255" width="22" height="8" rx="4" transform="rotate(42 310 255)" fill="#F9A8D4"/>
+  <rect x="235" y="275" width="24" height="8" rx="4" transform="rotate(-15 235 275)" fill="#FDE68A"/>
+  <rect x="175" y="285" width="22" height="8" rx="4" transform="rotate(18 175 285)" fill="#FFFBF5"/>
+  <rect x="270" y="320" width="22" height="8" rx="4" transform="rotate(-35 270 320)" fill="#F9A8D4"/>
+  <!-- Forminha de papel -->
+  <path d="M126 300 L160 402 C164 414 176 422 189 422 L323 422 C336 422 348 414 352 402 L386 300 L356 322 L326 298 L292 324 L256 298 L220 324 L186 298 L156 322 Z" fill="#FFFBF5"/>
+  <path d="M168 335 L188 412 M220 335 L230 412 M292 335 L282 412 M344 335 L324 412" stroke="#FBCFE8" stroke-width="6" stroke-linecap="round"/>
+  <!-- Coração no topo -->
+  <path d="M256 128 C256 128 232 104 214 118 C200 129 206 150 256 178 C306 150 312 129 298 118 C280 104 256 128 256 128 Z" fill="#FFFBF5"/>
+</svg>
