@@ -127,6 +127,9 @@
                         <i class="fa-solid fa-store"></i> Ver Loja
                     </a>
                     <div class="flex items-center gap-2">
+                        <button id="btn-open-status" title="Criar arte ou vídeo para Status" class="bg-docinho-primary px-3 py-2 rounded-xl text-white text-xs font-bold hover:bg-pink-700 transition-all flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-share-nodes"></i> Status
+                        </button>
                         <button id="btn-open-settings" title="Configurações da loja" class="bg-white/15 px-3 py-2 rounded-xl text-white text-xs font-bold hover:bg-white/25 transition-all flex items-center gap-1.5">
                             <i class="fa-solid fa-gear"></i> Config
                         </button>
@@ -389,6 +392,53 @@
             <div class="p-4 bg-gray-50 border-t flex gap-3">
                 <button id="btn-cancel-settings" type="button" class="flex-1 bg-white border border-gray-200 text-gray-600 font-bold py-3 rounded-xl">Cancelar</button>
                 <button id="btn-save-settings" type="button" class="flex-1 bg-docinho-primary text-white font-bold py-3 rounded-xl shadow-md hover:bg-pink-700 active:scale-[0.98] transition-all">Salvar Config</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Gerador de Status / Divulgação -->
+    <div id="status-modal" class="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs hidden flex items-end sm:items-center justify-center sm:p-4">
+        <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-3xl shadow-2xl overflow-hidden flex flex-col max-h-[94vh]">
+            <div class="px-5 py-3.5 border-b flex justify-between items-center bg-gray-50 shrink-0">
+                <div>
+                    <h3 class="font-bold text-docinho-choco text-base"><i class="fa-solid fa-wand-magic-sparkles text-docinho-primary mr-1.5"></i> Divulgar no Status</h3>
+                    <p class="text-[11px] text-gray-500">Gere uma animação ou arte pronta p/ WhatsApp e Instagram</p>
+                </div>
+                <button id="btn-close-status" type="button" title="Fechar divulgação" aria-label="Fechar divulgação" class="text-gray-400 hover:text-gray-600 w-9 h-9 flex items-center justify-center rounded-full bg-gray-200/80">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <div class="p-4 overflow-y-auto flex-1 space-y-3.5">
+                <!-- Prévia 9:16 -->
+                <div class="mx-auto w-[225px] aspect-[9/16] rounded-2xl overflow-hidden shadow-lg border-4 border-docinho-choco/10 bg-docinho-choco relative">
+                    <canvas id="status-canvas" width="540" height="960" class="w-full h-full block"></canvas>
+                    <div id="status-recording-badge" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 bg-red-600 text-white text-[10px] font-bold px-2.5 py-1 rounded-full flex items-center gap-1.5 shadow-md">
+                        <span class="w-2 h-2 rounded-full bg-white animate-pulse"></span>
+                        <span id="status-rec-text">Gravando...</span>
+                    </div>
+                </div>
+
+                <!-- Botões de Ação -->
+                <div class="space-y-2">
+                    <button id="btn-record-status" type="button" class="w-full bg-docinho-primary text-white font-bold text-sm py-3 rounded-xl shadow-md hover:bg-pink-700 active:scale-[0.98] transition-all flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-film"></i> Baixar Animação p/ Status (Vídeo)
+                    </button>
+                    <div class="grid grid-cols-2 gap-2">
+                        <button id="btn-download-status-png" type="button" class="bg-docinho-choco text-white font-bold text-xs py-2.5 rounded-xl active:scale-[0.98] transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-image"></i> Baixar Foto (PNG)
+                        </button>
+                        <button id="btn-copy-status-caption" type="button" class="bg-emerald-600 text-white font-bold text-xs py-2.5 rounded-xl active:scale-[0.98] transition-all flex items-center justify-center gap-1.5">
+                            <i class="fa-regular fa-copy"></i> Copiar Link + Texto
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Legenda pronta -->
+                <div class="bg-gray-50 border border-gray-200 rounded-2xl p-3">
+                    <p class="text-[10px] font-bold uppercase text-gray-500 mb-1">Texto pronto para colar no Status:</p>
+                    <p id="status-caption-preview" class="text-xs text-gray-700 whitespace-pre-line leading-relaxed"></p>
+                </div>
             </div>
         </div>
     </div>
@@ -1105,6 +1155,421 @@
                 btn.disabled = false;
                 btn.textContent = 'Salvar Doce';
             }
+        });
+
+        // ===== GERADOR DE STATUS / DIVULGAÇÃO (CANVAS 9:16 + VÍDEO / PNG) =====
+        const STORE_PUBLIC_URL = 'https://eullon1234-creator.github.io/Docinho-da-Amparo/';
+        let statusRafId = null;
+        let statusStartTime = 0;
+        let statusIsOpen = false;
+        let statusRecording = false;
+        let statusSlides = [];
+        let statusImages = new Map();
+
+        const getStatusCaption = () => {
+            const avail = products.filter(p => p.available !== false);
+            const names = avail.slice(0, 4).map(p => `• ${p.name} — ${formatCurrency(p.price)}`).join('\n');
+            return `🍓 Docinho da Amparo está com doces fresquinhos!\n\n${names ? names + '\n\n' : ''}👇 Aperte no link para entrar no site e já peça o seu pedido:\n${STORE_PUBLIC_URL}`;
+        };
+
+        const loadSafeCanvasImage = (src) => new Promise((resolve) => {
+            if (!src) return resolve(null);
+            if (statusImages.has(src)) return resolve(statusImages.get(src));
+            const img = new Image();
+            if (!src.startsWith('data:')) img.crossOrigin = 'anonymous';
+            img.onload = () => {
+                statusImages.set(src, img);
+                resolve(img);
+            };
+            img.onerror = () => {
+                statusImages.set(src, null);
+                resolve(null);
+            };
+            img.src = src;
+        });
+
+        const buildStatusSlides = async () => {
+            const avail = products.filter(p => p.available !== false).slice(0, 4);
+            const slides = [{ type: 'intro', duration: 2400 }];
+            for (const p of avail) {
+                const img = await loadSafeCanvasImage(p.imageUrl);
+                slides.push({ type: 'product', product: p, img, duration: 2100 });
+            }
+            slides.push({ type: 'cta', duration: 3400 });
+            statusSlides = slides;
+        };
+
+        const roundRect = (ctx, x, y, w, h, r) => {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        };
+
+        const wrapCanvasText = (ctx, text, x, y, maxWidth, lineHeight) => {
+            const words = String(text || '').split(' ');
+            let line = '';
+            let currY = y;
+            for (let i = 0; i < words.length; i++) {
+                const testLine = line + words[i] + ' ';
+                if (ctx.measureText(testLine).width > maxWidth && i > 0) {
+                    ctx.fillText(line.trim(), x, currY);
+                    line = words[i] + ' ';
+                    currY += lineHeight;
+                } else {
+                    line = testLine;
+                }
+            }
+            if (line.trim()) ctx.fillText(line.trim(), x, currY);
+            return currY;
+        };
+
+        const drawStatusFrame = (elapsedMs) => {
+            const canvas = document.getElementById('status-canvas');
+            const ctx = canvas.getContext('2d');
+            const W = canvas.width;
+            const H = canvas.height;
+            const totalDuration = statusSlides.reduce((a, s) => a + s.duration, 0) || 1;
+            const tLoop = elapsedMs % totalDuration;
+
+            // Fundo degradê doce
+            const bg = ctx.createLinearGradient(0, 0, W, H);
+            bg.addColorStop(0, '#EC4899');
+            bg.addColorStop(0.55, '#BE185D');
+            bg.addColorStop(1, '#3B1806');
+            ctx.fillStyle = bg;
+            ctx.fillRect(0, 0, W, H);
+
+            // Bolinhas decorativas flutuando
+            ctx.save();
+            ctx.fillStyle = 'rgba(255,251,245,0.09)';
+            for (let i = 0; i < 10; i++) {
+                const bx = (i * 73 + Math.sin(elapsedMs / 1300 + i) * 18) % W;
+                const by = ((i * 119 - (elapsedMs * 0.03)) % H + H) % H;
+                const br = 12 + (i % 4) * 11;
+                ctx.beginPath();
+                ctx.arc(bx, by, br, 0, Math.PI * 2);
+                ctx.fill();
+            }
+            ctx.restore();
+
+            // Barra de progresso estilo Story no topo
+            let acc = 0;
+            let activeSlide = statusSlides[0];
+            let localT = 0;
+            for (let i = 0; i < statusSlides.length; i++) {
+                const s = statusSlides[i];
+                if (tLoop >= acc && tLoop < acc + s.duration) {
+                    activeSlide = s;
+                    localT = tLoop - acc;
+                    break;
+                }
+                acc += s.duration;
+            }
+            const progressRatio = activeSlide ? localT / activeSlide.duration : 0;
+            const barGap = 6;
+            const barMargin = 28;
+            const barW = (W - barMargin * 2 - barGap * (statusSlides.length - 1)) / Math.max(1, statusSlides.length);
+            let progAcc = 0;
+            statusSlides.forEach((s, i) => {
+                const x = barMargin + i * (barW + barGap);
+                ctx.fillStyle = 'rgba(255,255,255,0.28)';
+                roundRect(ctx, x, 26, barW, 6, 3);
+                ctx.fill();
+                let fillPct = 0;
+                if (tLoop >= progAcc + s.duration) fillPct = 1;
+                else if (tLoop >= progAcc) fillPct = (tLoop - progAcc) / s.duration;
+                if (fillPct > 0) {
+                    ctx.fillStyle = '#FFFFFF';
+                    roundRect(ctx, x, 26, Math.max(6, barW * fillPct), 6, 3);
+                    ctx.fill();
+                }
+                progAcc += s.duration;
+            });
+
+            // Alpha de transição suave
+            let alpha = 1;
+            if (localT < 260) alpha = localT / 260;
+            else if (activeSlide && activeSlide.duration - localT < 240) alpha = (activeSlide.duration - localT) / 240;
+
+            ctx.save();
+            ctx.globalAlpha = Math.max(0, Math.min(1, alpha));
+            ctx.textAlign = 'center';
+
+            if (!activeSlide || activeSlide.type === 'intro') {
+                // Círculo central + Trufa estilizada
+                const pulse = 1 + Math.sin(elapsedMs / 350) * 0.03;
+                ctx.save();
+                ctx.translate(W / 2, 340);
+                ctx.scale(pulse, pulse);
+                ctx.fillStyle = 'rgba(255,251,245,0.18)';
+                ctx.beginPath(); ctx.arc(0, 0, 128, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#FFFBF5';
+                ctx.beginPath(); ctx.arc(0, 0, 102, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#3B1806';
+                ctx.beginPath(); ctx.arc(0, 6, 62, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#F472B6';
+                roundRect(ctx, -32, -26, 22, 8, 4); ctx.fill();
+                roundRect(ctx, 10, -18, 22, 8, 4); ctx.fill();
+                ctx.fillStyle = '#FDE68A';
+                roundRect(ctx, -6, 10, 22, 8, 4); ctx.fill();
+                ctx.restore();
+
+                // Selo topo
+                ctx.fillStyle = '#FDE68A';
+                roundRect(ctx, W / 2 - 125, 130, 250, 44, 22);
+                ctx.fill();
+                ctx.fillStyle = '#3B1806';
+                ctx.font = 'bold 20px Outfit, sans-serif';
+                ctx.fillText(storeSettings.isOpen !== false ? 'ABERTO AGORA!' : 'ENCOMENDE ONLINE!', W / 2, 159);
+
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 54px Pacifico, cursive';
+                ctx.fillText('Docinho da', W / 2, 540);
+                ctx.fillText('Amparo', W / 2, 608);
+
+                ctx.fillStyle = 'rgba(255,251,245,0.92)';
+                ctx.font = '600 24px Outfit, sans-serif';
+                wrapCanvasText(ctx, storeSettings.storeSubtitle || 'Doces caseiros feitos com amor!', W / 2, 680, 440, 34);
+
+                ctx.fillStyle = 'rgba(255,255,255,0.22)';
+                roundRect(ctx, 70, 770, W - 140, 76, 38);
+                ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 23px Outfit, sans-serif';
+                ctx.fillText('Veja as opções de hoje →', W / 2, 816);
+            } else if (activeSlide.type === 'product') {
+                const p = activeSlide.product;
+                const zoom = 0.96 + progressRatio * 0.04;
+                ctx.save();
+                ctx.translate(W / 2, H / 2 - 15);
+                ctx.scale(zoom, zoom);
+
+                // Card branco do produto
+                ctx.fillStyle = '#FFFBF5';
+                roundRect(ctx, -220, -330, 440, 640, 36);
+                ctx.fill();
+
+                // Moldura da foto
+                ctx.save();
+                roundRect(ctx, -190, -295, 380, 320, 26);
+                ctx.clip();
+                if (activeSlide.img) {
+                    const iw = activeSlide.img.width;
+                    const ih = activeSlide.img.height;
+                    const scale = Math.max(380 / iw, 320 / ih);
+                    const dw = iw * scale;
+                    const dh = ih * scale;
+                    ctx.drawImage(activeSlide.img, -dw / 2, -135 - dh / 2, dw, dh);
+                } else {
+                    const pbg = ctx.createLinearGradient(-190, -295, 190, 25);
+                    pbg.addColorStop(0, '#FCE7F3');
+                    pbg.addColorStop(1, '#FBCFE8');
+                    ctx.fillStyle = pbg;
+                    ctx.fillRect(-190, -295, 380, 320);
+                    ctx.fillStyle = '#DB2777';
+                    ctx.font = 'bold 72px Outfit, sans-serif';
+                    ctx.fillText('🍰', 0, -110);
+                }
+                ctx.restore();
+
+                // Categoria
+                ctx.fillStyle = '#FDF2F8';
+                roundRect(ctx, -95, 50, 190, 36, 18);
+                ctx.fill();
+                ctx.fillStyle = '#DB2777';
+                ctx.font = 'bold 17px Outfit, sans-serif';
+                ctx.fillText((p.category || 'DOCES').toUpperCase(), 0, 74);
+
+                // Nome do produto
+                ctx.fillStyle = '#3B1806';
+                ctx.font = 'bold 34px Outfit, sans-serif';
+                wrapCanvasText(ctx, p.name, 0, 130, 390, 40);
+
+                // Sabores se houver
+                let subInfo = '';
+                if (p.hasFlavor && Array.isArray(p.flavors) && p.flavors.length > 0) {
+                    subInfo = 'Sabores: ' + p.flavors.slice(0, 4).join(', ');
+                } else if (p.fixedFlavor) {
+                    subInfo = 'Sabor: ' + p.fixedFlavor;
+                }
+                if (subInfo) {
+                    ctx.fillStyle = '#6B7280';
+                    ctx.font = '500 20px Outfit, sans-serif';
+                    wrapCanvasText(ctx, subInfo, 0, 195, 380, 26);
+                }
+
+                // Preço em destaque
+                ctx.fillStyle = '#DB2777';
+                ctx.font = '800 50px Outfit, sans-serif';
+                ctx.fillText(formatCurrency(p.price), 0, 275);
+                ctx.restore();
+
+                // Rodapé discreto
+                ctx.fillStyle = 'rgba(255,255,255,0.92)';
+                ctx.font = 'bold 22px Outfit, sans-serif';
+                ctx.fillText('Peça agora pelo link do site!', W / 2, 875);
+            } else if (activeSlide.type === 'cta') {
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = 'bold 46px Pacifico, cursive';
+                ctx.fillText('Docinho da Amparo', W / 2, 190);
+
+                // Card central CTA
+                ctx.fillStyle = '#FFFBF5';
+                roundRect(ctx, 42, 260, W - 84, 430, 36);
+                ctx.fill();
+
+                ctx.fillStyle = '#DB2777';
+                ctx.font = '800 34px Outfit, sans-serif';
+                ctx.fillText('APERTE NO LINK', W / 2, 345);
+
+                ctx.fillStyle = '#3B1806';
+                ctx.font = '700 30px Outfit, sans-serif';
+                wrapCanvasText(ctx, 'para entrar no site e já faça o seu pedido!', W / 2, 405, 390, 40);
+
+                // Botão pulsante simulado
+                const btnPulse = 1 + Math.sin(elapsedMs / 240) * 0.04;
+                ctx.save();
+                ctx.translate(W / 2, 555);
+                ctx.scale(btnPulse, btnPulse);
+                ctx.fillStyle = '#25D366';
+                roundRect(ctx, -175, -42, 350, 84, 42);
+                ctx.fill();
+                ctx.fillStyle = '#FFFFFF';
+                ctx.font = '800 26px Outfit, sans-serif';
+                ctx.fillText('FAZER PEDIDO AGORA', 0, 9);
+                ctx.restore();
+
+                // Endereço curto do site
+                ctx.fillStyle = '#6B7280';
+                ctx.font = '600 17px Outfit, sans-serif';
+                ctx.fillText('eullon1234-creator.github.io/Docinho-da-Amparo', W / 2, 650);
+
+                // Seta animada apontando para baixo (onde fica o link no Status)
+                const bounce = Math.sin(elapsedMs / 220) * 14;
+                ctx.fillStyle = '#FDE68A';
+                ctx.font = 'bold 24px Outfit, sans-serif';
+                ctx.fillText('Link na descrição / figurinha', W / 2, 765);
+                ctx.font = 'bold 64px Outfit, sans-serif';
+                ctx.fillText('↓', W / 2, 840 + bounce);
+            }
+            ctx.restore();
+        };
+
+        const runStatusLoop = (ts) => {
+            if (!statusIsOpen) return;
+            if (!statusStartTime) statusStartTime = ts;
+            drawStatusFrame(ts - statusStartTime);
+            statusRafId = requestAnimationFrame(runStatusLoop);
+        };
+
+        const openStatusModal = async () => {
+            document.getElementById('status-modal').classList.remove('hidden');
+            document.getElementById('status-caption-preview').textContent = getStatusCaption();
+            statusIsOpen = true;
+            statusStartTime = 0;
+            await buildStatusSlides();
+            if (statusRafId) cancelAnimationFrame(statusRafId);
+            statusRafId = requestAnimationFrame(runStatusLoop);
+        };
+
+        const closeStatusModal = () => {
+            statusIsOpen = false;
+            if (statusRafId) { cancelAnimationFrame(statusRafId); statusRafId = null; }
+            document.getElementById('status-modal').classList.add('hidden');
+        };
+
+        document.getElementById('btn-open-status').addEventListener('click', openStatusModal);
+        document.getElementById('btn-close-status').addEventListener('click', closeStatusModal);
+
+        document.getElementById('btn-copy-status-caption').addEventListener('click', async () => {
+            const text = getStatusCaption();
+            try {
+                await navigator.clipboard.writeText(text);
+                showToast('Link e texto copiados p/ Status!');
+            } catch {
+                showToast('Não foi possível copiar automaticamente.', true);
+            }
+        });
+
+        document.getElementById('btn-download-status-png').addEventListener('click', async () => {
+            await buildStatusSlides();
+            const ctaIndex = statusSlides.length - 1;
+            let ctaStart = 0;
+            for (let i = 0; i < ctaIndex; i++) ctaStart += statusSlides[i].duration;
+            drawStatusFrame(ctaStart + 1000);
+            const canvas = document.getElementById('status-canvas');
+            const a = document.createElement('a');
+            a.download = 'docinho-da-amparo-status.png';
+            a.href = canvas.toDataURL('image/png');
+            a.click();
+            showToast('Imagem baixada! Pronto para postar.');
+        });
+
+        document.getElementById('btn-record-status').addEventListener('click', async () => {
+            if (statusRecording) return;
+            const canvas = document.getElementById('status-canvas');
+            if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+                showToast('Seu navegador não grava vídeo. Use "Baixar Foto (PNG)".', true);
+                return;
+            }
+
+            await buildStatusSlides();
+            const totalDuration = statusSlides.reduce((a, s) => a + s.duration, 0);
+            const mimeCandidates = [
+                'video/mp4;codecs=avc1',
+                'video/mp4',
+                'video/webm;codecs=vp9',
+                'video/webm;codecs=vp8',
+                'video/webm'
+            ];
+            const mimeType = mimeCandidates.find(m => MediaRecorder.isTypeSupported(m)) || '';
+            const ext = mimeType.includes('mp4') ? 'mp4' : 'webm';
+
+            let recorder;
+            try {
+                const stream = canvas.captureStream(30);
+                recorder = mimeType ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 2500000 }) : new MediaRecorder(stream);
+            } catch (err) {
+                console.error(err);
+                showToast('Erro ao iniciar gravação. Use "Baixar Foto (PNG)".', true);
+                return;
+            }
+
+            const chunks = [];
+            statusRecording = true;
+            const badge = document.getElementById('status-recording-badge');
+            const recBtn = document.getElementById('btn-record-status');
+            badge.classList.remove('hidden');
+            recBtn.disabled = true;
+            recBtn.innerHTML = '<i class="fa-solid fa-spinner spin"></i> Gerando animação...';
+
+            recorder.ondataavailable = (e) => {
+                if (e.data && e.data.size > 0) chunks.push(e.data);
+            };
+            recorder.onstop = () => {
+                const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `docinho-da-amparo-status.${ext}`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 5000);
+                statusRecording = false;
+                badge.classList.add('hidden');
+                recBtn.disabled = false;
+                recBtn.innerHTML = '<i class="fa-solid fa-film"></i> Baixar Animação p/ Status (Vídeo)';
+                showToast('Animação baixada! Só postar no Status.');
+            };
+
+            statusStartTime = performance.now();
+            recorder.start();
+            setTimeout(() => {
+                if (recorder.state === 'recording') recorder.stop();
+            }, totalDuration + 200);
         });
     </script>
 </body>
