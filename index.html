@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#DB2777">
+    <meta name="referrer" content="strict-origin-when-cross-origin">
     <meta name="description" content="Docinho da Amparo — Doces caseiros artesanais feitos com amor. Peça direto pelo celular!">
     <title>Docinho da Amparo</title>
 
@@ -21,7 +22,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&family=Pacifico&display=swap" rel="stylesheet">
 
     <!-- FontAwesome -->
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" integrity="sha384-t1nt8BQoYMLFN5p42tRAtuAAFQaCQODekUVeKKZrEnEyp4H2R0RHFz0KWpmj7i8g" crossorigin="anonymous" referrerpolicy="no-referrer">
 
     <!-- Firebase SDK Compat -->
     <script src="https://www.gstatic.com/firebasejs/10.10.0/firebase-app-compat.js"></script>
@@ -111,8 +112,13 @@
         #cart-modal {
             transition: opacity 0.28s ease;
         }
+        #cart-backdrop {
+            overflow: hidden;
+            overscroll-behavior: contain;
+        }
         #cart-drawer {
             transition: transform 0.36s cubic-bezier(0.16, 1, 0.3, 1);
+            overscroll-behavior: contain;
         }
         .modal-open #cart-modal {
             opacity: 1;
@@ -898,7 +904,7 @@
         const renderCartItems = () => {
             const container = document.getElementById('cart-items');
             if (cart.length === 0) {
-                container.innerHTML = '';
+                container.replaceChildren();
                 return;
             }
 
@@ -979,7 +985,6 @@
         const toggleCart = (force) => {
             const isOpen = typeof force === 'boolean' ? force : !document.body.classList.contains('modal-open');
             document.body.classList.toggle('modal-open', isOpen);
-            document.body.style.overflow = isOpen ? 'hidden' : '';
         };
 
         document.getElementById('btn-open-cart').addEventListener('click', () => toggleCart(true));
