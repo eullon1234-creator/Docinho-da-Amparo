@@ -1158,7 +1158,7 @@
         });
 
         // ===== GERADOR DE STATUS / DIVULGAÇÃO (CANVAS 9:16 + VÍDEO / PNG) =====
-        const STORE_PUBLIC_URL = 'https://eullon1234-creator.github.io/Docinho-da-Amparo/';
+        const STORE_PUBLIC_URL = 'https://is.gd/docinhodaamparo';
         let statusRafId = null;
         let statusStartTime = 0;
         let statusIsOpen = false;
@@ -1235,25 +1235,49 @@
             const totalDuration = statusSlides.reduce((a, s) => a + s.duration, 0) || 1;
             const tLoop = elapsedMs % totalDuration;
 
-            // Fundo degradê doce
-            const bg = ctx.createLinearGradient(0, 0, W, H);
-            bg.addColorStop(0, '#EC4899');
-            bg.addColorStop(0.55, '#BE185D');
+            // Fundo degradê premium (estilo arte de confeitaria artesanal)
+            const bg = ctx.createLinearGradient(0, 0, W * 0.2, H);
+            bg.addColorStop(0, '#D9468F');
+            bg.addColorStop(0.45, '#9D174D');
             bg.addColorStop(1, '#3B1806');
             ctx.fillStyle = bg;
             ctx.fillRect(0, 0, W, H);
 
-            // Bolinhas decorativas flutuando
+            // Halo luminoso quente no centro
+            const glow = ctx.createRadialGradient(W / 2, H * 0.36, 20, W / 2, H * 0.36, 360);
+            glow.addColorStop(0, 'rgba(253, 230, 138, 0.24)');
+            glow.addColorStop(0.6, 'rgba(244, 114, 182, 0.10)');
+            glow.addColorStop(1, 'rgba(0, 0, 0, 0)');
+            ctx.fillStyle = glow;
+            ctx.fillRect(0, 0, W, H);
+
+            // Moldura dourada sutil
             ctx.save();
-            ctx.fillStyle = 'rgba(255,251,245,0.09)';
-            for (let i = 0; i < 10; i++) {
-                const bx = (i * 73 + Math.sin(elapsedMs / 1300 + i) * 18) % W;
-                const by = ((i * 119 - (elapsedMs * 0.03)) % H + H) % H;
-                const br = 12 + (i % 4) * 11;
+            ctx.strokeStyle = 'rgba(253, 230, 138, 0.32)';
+            ctx.lineWidth = 2;
+            roundRect(ctx, 18, 18, W - 36, H - 36, 28);
+            ctx.stroke();
+            ctx.restore();
+
+            // Estrelinhas douradas sutis pulsando
+            ctx.save();
+            const stars = [[75, 175], [465, 165], [68, 430], [472, 410], [95, 760], [450, 770]];
+            stars.forEach(([sx, sy], idx) => {
+                const sw = 0.4 + 0.6 * Math.abs(Math.sin(elapsedMs / 900 + idx * 1.3));
+                const sr = 6 + sw * 6;
+                ctx.fillStyle = `rgba(255, 248, 220, ${(0.22 + sw * 0.55).toFixed(2)})`;
                 ctx.beginPath();
-                ctx.arc(bx, by, br, 0, Math.PI * 2);
+                ctx.moveTo(sx, sy - sr);
+                ctx.lineTo(sx + sr * 0.26, sy - sr * 0.26);
+                ctx.lineTo(sx + sr, sy);
+                ctx.lineTo(sx + sr * 0.26, sy + sr * 0.26);
+                ctx.lineTo(sx, sy + sr);
+                ctx.lineTo(sx - sr * 0.26, sy + sr * 0.26);
+                ctx.lineTo(sx - sr, sy);
+                ctx.lineTo(sx - sr * 0.26, sy - sr * 0.26);
+                ctx.closePath();
                 ctx.fill();
-            }
+            });
             ctx.restore();
 
             // Barra de progresso estilo Story no topo
@@ -1300,47 +1324,65 @@
             ctx.textAlign = 'center';
 
             if (!activeSlide || activeSlide.type === 'intro') {
-                // Círculo central + Trufa estilizada
-                const pulse = 1 + Math.sin(elapsedMs / 350) * 0.03;
+                // Selo topo dourado "DOCES CASEIROS • PEÇA ONLINE"
+                ctx.fillStyle = 'rgba(255, 251, 245, 0.16)';
+                ctx.strokeStyle = 'rgba(253, 230, 138, 0.75)';
+                ctx.lineWidth = 2;
+                roundRect(ctx, W / 2 - 175, 92, 350, 44, 22);
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#FEF3C7';
+                ctx.font = 'bold 17px Outfit, sans-serif';
+                ctx.fillText('DOCES CASEIROS • PEÇA ONLINE', W / 2, 120);
+
+                // Título principal com sombra suave
                 ctx.save();
-                ctx.translate(W / 2, 340);
-                ctx.scale(pulse, pulse);
-                ctx.fillStyle = 'rgba(255,251,245,0.18)';
-                ctx.beginPath(); ctx.arc(0, 0, 128, 0, Math.PI * 2); ctx.fill();
+                ctx.shadowColor = 'rgba(59, 24, 6, 0.45)';
+                ctx.shadowBlur = 16;
                 ctx.fillStyle = '#FFFBF5';
-                ctx.beginPath(); ctx.arc(0, 0, 102, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#3B1806';
-                ctx.beginPath(); ctx.arc(0, 6, 62, 0, Math.PI * 2); ctx.fill();
-                ctx.fillStyle = '#F472B6';
-                roundRect(ctx, -32, -26, 22, 8, 4); ctx.fill();
-                roundRect(ctx, 10, -18, 22, 8, 4); ctx.fill();
+                ctx.font = 'bold 58px Pacifico, cursive';
+                ctx.fillText('Docinho da', W / 2, 235);
                 ctx.fillStyle = '#FDE68A';
-                roundRect(ctx, -6, 10, 22, 8, 4); ctx.fill();
+                ctx.fillText('Amparo', W / 2, 305);
                 ctx.restore();
 
-                // Selo topo
-                ctx.fillStyle = '#FDE68A';
-                roundRect(ctx, W / 2 - 125, 130, 250, 44, 22);
-                ctx.fill();
+                // Círculo central + Trufa estilizada pulsante
+                const pulse = 1 + Math.sin(elapsedMs / 350) * 0.03;
+                ctx.save();
+                ctx.translate(W / 2, 465);
+                ctx.scale(pulse, pulse);
+                ctx.fillStyle = 'rgba(253, 230, 138, 0.18)';
+                ctx.beginPath(); ctx.arc(0, 0, 120, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#FFFBF5';
+                ctx.beginPath(); ctx.arc(0, 0, 96, 0, Math.PI * 2); ctx.fill();
                 ctx.fillStyle = '#3B1806';
-                ctx.font = 'bold 20px Outfit, sans-serif';
-                ctx.fillText(storeSettings.isOpen !== false ? 'ABERTO AGORA!' : 'ENCOMENDE ONLINE!', W / 2, 159);
+                ctx.beginPath(); ctx.arc(0, 4, 58, 0, Math.PI * 2); ctx.fill();
+                ctx.fillStyle = '#F472B6';
+                roundRect(ctx, -30, -24, 20, 8, 4); ctx.fill();
+                roundRect(ctx, 10, -16, 20, 8, 4); ctx.fill();
+                ctx.fillStyle = '#FDE68A';
+                roundRect(ctx, -6, 10, 20, 8, 4); ctx.fill();
+                ctx.restore();
 
-                ctx.fillStyle = '#FFFFFF';
-                ctx.font = 'bold 54px Pacifico, cursive';
-                ctx.fillText('Docinho da', W / 2, 540);
-                ctx.fillText('Amparo', W / 2, 608);
+                // Cartão creme na base (mesmo estilo da arte)
+                ctx.fillStyle = '#FFFBF5';
+                roundRect(ctx, 42, 625, W - 84, 240, 34);
+                ctx.fill();
 
-                ctx.fillStyle = 'rgba(255,251,245,0.92)';
-                ctx.font = '600 24px Outfit, sans-serif';
-                wrapCanvasText(ctx, storeSettings.storeSubtitle || 'Doces caseiros feitos com amor!', W / 2, 680, 440, 34);
+                ctx.fillStyle = '#DB2777';
+                ctx.font = '800 28px Outfit, sans-serif';
+                ctx.fillText(storeSettings.isOpen !== false ? 'FORNADA FRESQUINHA!' : 'ENCOMENDE ONLINE!', W / 2, 692);
 
-                ctx.fillStyle = 'rgba(255,255,255,0.22)';
-                roundRect(ctx, 70, 770, W - 140, 76, 38);
+                ctx.fillStyle = '#3B1806';
+                ctx.font = '600 22px Outfit, sans-serif';
+                wrapCanvasText(ctx, storeSettings.storeSubtitle || 'Doces caseiros feitos com amor!', W / 2, 742, 400, 32);
+
+                ctx.fillStyle = '#25D366';
+                roundRect(ctx, W / 2 - 145, 785, 290, 56, 28);
                 ctx.fill();
                 ctx.fillStyle = '#FFFFFF';
-                ctx.font = 'bold 23px Outfit, sans-serif';
-                ctx.fillText('Veja as opções de hoje →', W / 2, 816);
+                ctx.font = '800 20px Outfit, sans-serif';
+                ctx.fillText('VEJA O CARDÁPIO →', W / 2, 820);
             } else if (activeSlide.type === 'product') {
                 const p = activeSlide.product;
                 const zoom = 0.96 + progressRatio * 0.04;
@@ -1445,8 +1487,8 @@
 
                 // Endereço curto do site
                 ctx.fillStyle = '#6B7280';
-                ctx.font = '600 17px Outfit, sans-serif';
-                ctx.fillText('eullon1234-creator.github.io/Docinho-da-Amparo', W / 2, 650);
+                ctx.font = '700 21px Outfit, sans-serif';
+                ctx.fillText('is.gd/docinhodaamparo', W / 2, 650);
 
                 // Seta animada apontando para baixo (onde fica o link no Status)
                 const bounce = Math.sin(elapsedMs / 220) * 14;
