@@ -87,7 +87,7 @@
             <div class="space-y-3.5">
                 <div id="login-email-wrapper" class="hidden">
                     <label for="login-email" class="block text-xs font-bold text-gray-500 uppercase mb-1">E-mail da conta admin</label>
-                    <input type="email" id="login-email" autocomplete="email" placeholder="admin@docinhodaamparo.com.br" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-docinho-primary/40">
+                    <input type="email" id="login-email" autocomplete="email" placeholder="amparo@loja.com" class="w-full bg-gray-50 border border-gray-200 rounded-xl px-4 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-docinho-primary/40">
                 </div>
                 <div>
                     <label for="login-pass" class="block text-xs font-bold text-gray-500 uppercase mb-1">Senha</label>
@@ -442,7 +442,7 @@
         };
 
         // ===== AUTENTICAÇÃO (LOGIN SÓ COM SENHA) =====
-        const DEFAULT_ADMIN_EMAIL = 'admin@docinhodaamparo.com.br';
+        const DEFAULT_ADMIN_EMAIL = 'amparo@loja.com';
         const getSavedAdminEmail = () => localStorage.getItem('amparo_admin_email') || DEFAULT_ADMIN_EMAIL;
 
         // Preenche o e-mail salvo internamente (campo fica oculto por padrão)
