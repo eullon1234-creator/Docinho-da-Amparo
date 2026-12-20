@@ -1059,6 +1059,34 @@
 
             const numZap = (storeSettings.whatsappNumber || '558994289564').replace(/\D/g, '');
             const link = `https://wa.me/${numZap}?text=${encodeURIComponent(msg)}`;
+
+            // Registra o pedido no histórico do Firestore (não bloqueia a abertura do WhatsApp)
+            const orderPayload = {
+                customerName: nome.slice(0, 120),
+                deliveryMethod,
+                address: deliveryMethod === 'Entrega no endereço'
+                    ? `${rua} - Bairro ${bairro}${ref ? ` (Ref: ${ref})` : ''}`.slice(0, 300)
+                    : null,
+                paymentMethod,
+                changeFor: (paymentMethod === 'Dinheiro' && troco) ? troco.slice(0, 40) : null,
+                notes: obs ? obs.slice(0, 400) : null,
+                items: cart.slice(0, 50).map(item => ({
+                    name: String(item.product.name || '').slice(0, 120),
+                    flavor: item.flavor ? String(item.flavor).slice(0, 80) : null,
+                    quantity: item.quantity,
+                    unitPrice: Number(item.product.price),
+                    subtotal: Number((Number(item.product.price) * item.quantity).toFixed(2))
+                })),
+                total: Number(total.toFixed(2)),
+                status: 'novo',
+                createdAt: Date.now()
+            };
+
+            db.collection('orders').add(orderPayload).catch((err) => {
+                console.warn('Pedido não pôde ser salvo no histórico:', err);
+            });
+
+            showToast('Pedido pronto! Abrindo WhatsApp...');
             window.open(link, '_blank');
         });
 

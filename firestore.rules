@@ -33,6 +33,22 @@ rules_version = '2';
 //   - storeSubtitle: string (optional, 0..120 chars) - Subtítulo exibido na loja
 //   - updatedAt: number | timestamp (optional) - Timestamp da última atualização
 //
+// Collection: orders
+// Document ID: auto-generated orderId
+// Access: Public create (customer checkout); Authenticated read/update/delete (admin panel)
+// Fields:
+//   - customerName: string (required, 1..120 chars, immutable) - Nome do cliente
+//   - deliveryMethod: string (required, 'Retirada no local' | 'Entrega no endereço', immutable) - Modalidade de entrega
+//   - address: string | null (optional, max 300 chars if string, immutable) - Endereço de entrega
+//   - paymentMethod: string (required, 'Pix' | 'Dinheiro', immutable) - Forma de pagamento
+//   - changeFor: string | null (optional, max 40 chars if string, immutable) - Valor para troco
+//   - notes: string | null (optional, max 400 chars if string, immutable) - Observações do pedido
+//   - items: list (required, 1..50 items, immutable) - Itens do pedido
+//   - total: number (required, 0..100000, immutable) - Valor total do pedido em BRL
+//   - status: string (required; 'novo' on create; 'novo' | 'preparo' | 'pronto' | 'entregue' | 'cancelado' on update) - Status do pedido
+//   - createdAt: number | timestamp (required, immutable) - Timestamp da criação do pedido
+//   - updatedAt: number | timestamp (optional, update only) - Timestamp da última atualização de status
+//
 // ===============================================================
 
 service cloud.firestore {
@@ -161,6 +177,47 @@ service cloud.firestore {
         (!('updatedAt' in data) || data.updatedAt is number || data.updatedAt is timestamp);
     }
 
+    function isValidNewOrder(data) {
+      return hasOnlyAllowedFields([
+          'customerName',
+          'deliveryMethod',
+          'address',
+          'paymentMethod',
+          'changeFor',
+          'notes',
+          'items',
+          'total',
+          'status',
+          'createdAt'
+        ]) &&
+        hasRequiredFields([
+          'customerName',
+          'deliveryMethod',
+          'paymentMethod',
+          'items',
+          'total',
+          'status',
+          'createdAt'
+        ]) &&
+        data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+        data.deliveryMethod is string && data.deliveryMethod in ['Retirada no local', 'Entrega no endereço'] &&
+        (!('address' in data) || data.address == null || (data.address is string && data.address.size() <= 300)) &&
+        data.paymentMethod is string && data.paymentMethod in ['Pix', 'Dinheiro'] &&
+        (!('changeFor' in data) || data.changeFor == null || (data.changeFor is string && data.changeFor.size() <= 40)) &&
+        (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 400)) &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 50 &&
+        data.total is number && data.total >= 0 && data.total <= 100000 &&
+        data.status is string && data.status == 'novo' &&
+        (data.createdAt is number || data.createdAt is timestamp);
+    }
+
+    function isValidOrderStatusUpdate(data) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+        data.status is string &&
+        data.status in ['novo', 'preparo', 'pronto', 'entregue', 'cancelado'] &&
+        (!('updatedAt' in data) || data.updatedAt is number || data.updatedAt is timestamp);
+    }
+
     // ===============================================================
     // Collection Rules
     // ===============================================================
@@ -179,6 +236,13 @@ service cloud.firestore {
       allow create: if isAuthenticated() && docId == 'store' && isValidStoreSettings(request.resource.data);
       allow update: if isAuthenticated() && docId == 'store' && isValidStoreSettings(request.resource.data);
       allow delete: if isAuthenticated() && docId == 'store';
+    }
+
+    // Pedidos da loja: criação pública validada (checkout WhatsApp); leitura, gestão de status e exclusão apenas autenticado
+    match /orders/{orderId} {
+      allow create: if isValidNewOrder(request.resource.data);
+      allow read, delete: if isAuthenticated();
+      allow update: if isAuthenticated() && isValidOrderStatusUpdate(request.resource.data);
     }
 
     // Negação explícita padrão para qualquer outra coleção ou documento
