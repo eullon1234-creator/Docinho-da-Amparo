@@ -410,6 +410,16 @@
             </div>
 
             <div class="p-4 overflow-y-auto flex-1 space-y-3.5">
+                <!-- Seletor de Estilo -->
+                <div class="grid grid-cols-2 gap-2 bg-gray-100 p-1 rounded-2xl">
+                    <button id="btn-status-mode-art" type="button" class="py-2 px-3 rounded-xl text-xs font-bold bg-white text-docinho-choco shadow-xs transition-all">
+                        <i class="fa-solid fa-sparkles text-docinho-primary mr-1"></i> Arte Pronta
+                    </button>
+                    <button id="btn-status-mode-menu" type="button" class="py-2 px-3 rounded-xl text-xs font-bold text-gray-500 transition-all">
+                        <i class="fa-solid fa-cookie-bite mr-1"></i> Cardápio do Dia
+                    </button>
+                </div>
+
                 <!-- Prévia 9:16 -->
                 <div class="mx-auto w-[225px] aspect-[9/16] rounded-2xl overflow-hidden shadow-lg border-4 border-docinho-choco/10 bg-docinho-choco relative">
                     <canvas id="status-canvas" width="540" height="960" class="w-full h-full block"></canvas>
@@ -1165,6 +1175,8 @@
         let statusRecording = false;
         let statusSlides = [];
         let statusImages = new Map();
+        let statusMode = 'art'; // 'art' (arte pronta animada) ou 'menu' (slides do cardápio)
+        let promoArtImg = null;
 
         const getStatusCaption = () => {
             const avail = products.filter(p => p.available !== false);
@@ -1189,6 +1201,7 @@
         });
 
         const buildStatusSlides = async () => {
+            promoArtImg = await loadSafeCanvasImage('./status-arte.jpg');
             const avail = products.filter(p => p.available !== false).slice(0, 4);
             const slides = [{ type: 'intro', duration: 2400 }];
             for (const p of avail) {
@@ -1232,6 +1245,69 @@
             const ctx = canvas.getContext('2d');
             const W = canvas.width;
             const H = canvas.height;
+
+            // MODO 1: ARTE PRONTA ANIMADA (mesma foto com zoom suave, brilho e estrelinhas)
+            if (statusMode === 'art' && promoArtImg) {
+                const loopMs = 3600;
+                const t = (elapsedMs % loopMs) / loopMs;
+                const wave = 0.5 - 0.5 * Math.cos(2 * Math.PI * t);
+                const zoom = 1 + 0.045 * wave;
+
+                const scale = Math.max(W / promoArtImg.width, H / promoArtImg.height) * zoom;
+                const dw = promoArtImg.width * scale;
+                const dh = promoArtImg.height * scale;
+                ctx.clearRect(0, 0, W, H);
+                ctx.drawImage(promoArtImg, (W - dw) / 2, (H - dh) / 2, dw, dh);
+
+                // Faixa de brilho diagonal elegante
+                if (t >= 0.15 && t <= 0.65) {
+                    const p = (t - 0.15) / 0.5;
+                    const xc = -W * 0.4 + p * (W * 1.9);
+                    ctx.save();
+                    ctx.fillStyle = `rgba(255, 255, 255, ${(0.18 * Math.sin(Math.PI * p)).toFixed(3)})`;
+                    ctx.beginPath();
+                    ctx.moveTo(xc - 85, 0);
+                    ctx.lineTo(xc + 85, 0);
+                    ctx.lineTo(xc + 85 - H * 0.4, H);
+                    ctx.lineTo(xc - 85 - H * 0.4, H);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.restore();
+                }
+
+                // Estrelinhas douradas pulsando nas bordas
+                ctx.save();
+                const artStars = [[74, 210], [468, 195], [64, 440], [476, 420], [110, 125], [430, 125]];
+                artStars.forEach(([sx, sy], idx) => {
+                    const sw = 0.35 + 0.65 * Math.abs(Math.sin(2 * Math.PI * t + idx * 1.2));
+                    const sr = 6 + sw * 8;
+                    ctx.fillStyle = `rgba(255, 250, 220, ${(0.25 + sw * 0.65).toFixed(2)})`;
+                    ctx.beginPath();
+                    ctx.moveTo(sx, sy - sr);
+                    ctx.lineTo(sx + sr * 0.24, sy - sr * 0.24);
+                    ctx.lineTo(sx + sr, sy);
+                    ctx.lineTo(sx + sr * 0.24, sy + sr * 0.24);
+                    ctx.lineTo(sx, sy + sr);
+                    ctx.lineTo(sx - sr * 0.24, sy + sr * 0.24);
+                    ctx.lineTo(sx - sr, sy);
+                    ctx.lineTo(sx - sr * 0.24, sy - sr * 0.24);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+                ctx.restore();
+
+                // Pulso sutil no botão PEÇA AGORA
+                const pulseBtn = 0.5 + 0.5 * Math.sin(4 * Math.PI * t);
+                ctx.save();
+                ctx.strokeStyle = `rgba(255, 255, 255, ${(0.15 + pulseBtn * 0.35).toFixed(2)})`;
+                ctx.lineWidth = 4;
+                const pad = 6 * (1 - pulseBtn);
+                roundRect(ctx, W * 0.17 - pad, H * 0.805 - pad, W * 0.66 + pad * 2, H * 0.09 + pad * 2, 36);
+                ctx.stroke();
+                ctx.restore();
+                return;
+            }
+
             const totalDuration = statusSlides.reduce((a, s) => a + s.duration, 0) || 1;
             const tLoop = elapsedMs % totalDuration;
 
@@ -1527,6 +1603,22 @@
         document.getElementById('btn-open-status').addEventListener('click', openStatusModal);
         document.getElementById('btn-close-status').addEventListener('click', closeStatusModal);
 
+        const setStatusMode = (mode) => {
+            statusMode = mode;
+            statusStartTime = performance.now();
+            const btnArt = document.getElementById('btn-status-mode-art');
+            const btnMenu = document.getElementById('btn-status-mode-menu');
+            if (mode === 'art') {
+                btnArt.className = 'py-2 px-3 rounded-xl text-xs font-bold bg-white text-docinho-choco shadow-xs transition-all';
+                btnMenu.className = 'py-2 px-3 rounded-xl text-xs font-bold text-gray-500 transition-all';
+            } else {
+                btnMenu.className = 'py-2 px-3 rounded-xl text-xs font-bold bg-white text-docinho-choco shadow-xs transition-all';
+                btnArt.className = 'py-2 px-3 rounded-xl text-xs font-bold text-gray-500 transition-all';
+            }
+        };
+        document.getElementById('btn-status-mode-art').addEventListener('click', () => setStatusMode('art'));
+        document.getElementById('btn-status-mode-menu').addEventListener('click', () => setStatusMode('menu'));
+
         document.getElementById('btn-copy-status-caption').addEventListener('click', async () => {
             const text = getStatusCaption();
             try {
@@ -1560,7 +1652,7 @@
             }
 
             await buildStatusSlides();
-            const totalDuration = statusSlides.reduce((a, s) => a + s.duration, 0);
+            const totalDuration = statusMode === 'art' ? 3600 : statusSlides.reduce((a, s) => a + s.duration, 0);
             const mimeCandidates = [
                 'video/mp4;codecs=avc1',
                 'video/mp4',

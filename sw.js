@@ -1,4 +1,4 @@
-const CACHE_NAME = 'docinho-amparo-v2.4';
+const CACHE_NAME = 'docinho-amparo-v2.5';
 const ASSETS = [
   './',
   './index.html',
